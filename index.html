@@ -157,8 +157,7 @@ let save = {best:0,muted:false,name:"",pot:0,glass:0};
 try { save = {...save,...JSON.parse(localStorage.getItem('tallpour')||'{}')}; } catch {}
 // Sets already earned under older, lower scores stay earned
 if (!save.own) save.own = [0,15,40,70,110,160,220,300].flatMap((n,i) => save.best>=n ? [i] : []);
-const DEV = /[?&]dev\b/.test(location.search);
-if (DEV) save = {...save,name:save.name||'Dev',own:SETS.map((x,i) => i)};
+let DEV = false; // opened by a secret key; only the key's SHA-256 is stored here. Nothing developer mode does is saved
 const keep = () => { if (DEV) return; const v = JSON.stringify(save); try { localStorage.setItem('tallpour',v); } catch {} window.nativeSave?.(v); };
 
 let W,H,k,LOW=166,HIGH;
@@ -651,7 +650,8 @@ $('close').onclick = () => { $('shopSheet').hidden = true; ui(); };
 $('tabAll').onclick = () => { tab = 'all'; shop(); }; $('tabPot').onclick = () => { tab = 'pot'; shop(); }; $('tabGlass').onclick = () => { tab = 'glass'; shop(); };
 $('sets').onclick = e => { const b = e.target.closest('button'); if (!b||b.disabled) return; if (tab==='all') save.pot = save.glass = +b.dataset.i; else save[tab] = +b.dataset.i; keep(); wake(); ui(); const y = $('sets').scrollTop; shop(); $('sets').scrollTop = y; };
 if (!save.name) $('who').hidden = false;
-if (DEV) {
+const openDev = () => {
+  DEV = true; save = {...save,name:save.name||'Dev',own:SETS.map((x,i) => i)}; $('who').hidden = true; ui();
   const jumps = [['First cup',0],['Sliding',TUNE.slideFrom],['Shaking',TUNE.quakeFrom],['Two glasses',TUNE.pairFrom],['Moving band',TUNE.bobFrom],['Steam',TUNE.steamFrom],['Leak',TUNE.leakFrom],['Lights out',TUNE.darkFrom],['Cup 40',40]];
   const show = () => { $('devMusic').innerHTML = SETS.map((x,i) => `<button data-i="${i}" aria-pressed="${save.pot===i}">${x.name}</button>`).join(''); $('devSafe').textContent = forever?'Endless hearts: on':'Endless hearts: off'; $('devSafe').setAttribute('aria-pressed',forever); };
   $('dev').hidden = false; $('devJump').innerHTML = jumps.map(x => `<button data-n="${x[1]}">${x[0]}</button>`).join('');
@@ -660,7 +660,16 @@ if (DEV) {
   $('devMusic').onclick = e => { const b = e.target.closest('button'); if (!b) return; save.pot = save.glass = +b.dataset.i; save.muted = save.quiet = false; showMute(); wake(); ui(); show(); };
   $('devSafe').onclick = () => { forever = !forever; show(); };
   $('devJump').onclick = e => { const b = e.target.closest('button'); if (!b) return; wake(); reset(); served = +b.dataset.n; hue = teaNo(); newCup(); cup.x = 0; if (cup.next) cup.next.x = PAIR; $('devSheet').hidden = true; state = 'play'; ui(); };
-}
+};
+(async () => { // the key sits after # so it is never sent to a server, and it is wiped from the address bar straight away
+  const typed = /^#dev=(.+)/.exec(location.hash)?.[1]; let key = typed; try { key ??= sessionStorage.getItem('dev'); } catch {}
+  if (typed) history.replaceState(null,'',location.pathname+location.search);
+  if (!key||!window.crypto?.subtle) return;
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)))].map(x => x.toString(16).padStart(2,'0')).join('');
+  if (h!=='80e1d9f640814360ec444fcf6e35ced0c8185e48ea5d35691d833f8c93fcfaed') return;
+  try { sessionStorage.setItem('dev',key); } catch {} openDev();
+})().catch(() => {});
+addEventListener('hashchange',() => { if (location.hash.startsWith('#dev=')) location.reload(); });
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({name:$('name').value})); hot?.ready?.(d => { if (d?.name) $('name').value = d.name; });
 
 reset();
