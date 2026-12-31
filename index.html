@@ -42,13 +42,17 @@ h1{font-size:clamp(42px,13vw,64px)}
 .link{min-height:44px;border:0;background:none;color:#14263f;font:inherit;text-decoration:underline;cursor:pointer}
 #policy{overflow-y:auto;touch-action:pan-y;display:grid;gap:10px;font-weight:700}
 #name{font:inherit;font-size:20px;height:56px;border:3px solid #14263f;border-radius:16px;padding:0 16px;width:100%;color:#14263f;background:#fff;color-scheme:light;user-select:text;-webkit-user-select:text}
-#top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#top,.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 #tabs{display:flex;background:#14263f14;border-radius:16px;padding:4px}
 #tabs button{flex:1;height:44px;border:0;border-radius:12px;background:none;color:#14263f;font:inherit;cursor:pointer}#tabs button[aria-pressed=true]{background:#14263f;color:#fff}
 #sets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow-y:auto;touch-action:pan-y;padding:4px}
 #sets button{border:4px solid transparent;border-radius:20px;background:#d9ecfb;color:#14263f;font:inherit;padding:6px 6px 10px;cursor:pointer;line-height:1.2}
 #sets button[aria-pressed=true]{border-color:#e0314f}#sets button:disabled{background:#e4e7ec;cursor:default}
 #sets canvas{position:static;width:100%;height:auto;aspect-ratio:3/2}#sets button:disabled canvas{opacity:.45}
+#dev{position:fixed;top:calc(62px + env(safe-area-inset-top,0px));right:12px;min-height:44px}
+#devBody{overflow-y:auto;touch-action:pan-y;display:grid;gap:10px}#devBody h3{margin:6px 0 0;font:inherit}.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:0 14px;border:3px solid #14263f;border-radius:14px;background:#fff;color:#14263f;font:inherit;font-size:16px;cursor:pointer}.chips button[aria-pressed=true]{background:#14263f;color:#fff}
+#devSafe{max-width:none}
 #sets small{display:block;font-size:14px}
 #sets canvas{border-radius:14px}
 #foot{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom,0px));left:16px;right:16px;text-align:center;pointer-events:none;font-size:18px;color:#14263f}
@@ -65,6 +69,8 @@ h1{font-size:clamp(42px,13vw,64px)}
 <div id="foot">Hold anywhere to pour</div>
 <form class="sheet" id="who" hidden><h2>Who's pouring?</h2><p>Pick a player name. It stays on this device.</p><input id="name" maxlength="14" autocomplete="off" aria-label="Player name" placeholder="Your name"><button class="b" id="go" style="max-width:none">Start pouring</button><button type="button" class="link" id="privacy">Privacy policy</button></form>
 <div class="sheet" id="privacySheet" role="dialog" aria-label="Privacy policy" hidden><h2>Privacy policy</h2><div id="policy"><p>Tall Pour does not collect any personal data.</p><p>Your player name, scores, unlocked tea sets and sound setting are saved only on this device. They are never sent to us or to anyone else.</p><p>The game has no ads, no tracking, no analytics and no account.</p><p>To erase everything, delete the app, or clear this site's data if you play in a browser.</p></div><button class="b" id="privacyDone" style="max-width:none">Done</button></div>
+<button class="b" id="dev" hidden>Dev</button>
+<div class="sheet" id="devSheet" role="dialog" aria-label="Developer mode" hidden><div class="top"><h2>Dev mode</h2><button class="b" id="devDone">Done</button></div><div id="devBody"><p>Everything is unlocked. Nothing here changes your real scores.</p><h3>Listen to a set</h3><div class="chips" id="devMusic"></div><h3>Jump to a challenge</h3><div class="chips" id="devJump"></div><button class="b" id="devSafe" aria-pressed="false"></button></div></div>
 <div class="sheet" id="shopSheet" role="dialog" aria-label="Tea sets" hidden><div id="top"><h2>Tea sets</h2><button class="b" id="close">Done</button></div><div id="tabs"><button id="tabAll" aria-pressed="true">Whole set</button><button id="tabPot" aria-pressed="false">Teapot</button><button id="tabGlass" aria-pressed="false">Glass</button></div><div id="sets"></div></div>
 <script src="capacitor.js"></script>
 <script src="haptics.js"></script>
@@ -81,6 +87,7 @@ const TUNE = {
   gravity: 2500,                                   // lower = more tea hanging in the air
   time: 7, timePerCup: 0.16, timeMin: 1.9,         // seconds per cup: relaxed at first, tight later
   slideFrom: 5, quakeFrom: 8, bobFrom: 12,         // cup number where cups slide, the table shakes, the band moves
+  pairFrom: 10,                                    // two glasses, one timer, and the pot stays high for the second
   steamFrom: 15, leakFrom: 19, darkFrom: 24,       // steam hides the band, glasses leak, the lights go out
   hearts: 3, healEvery: 5,                         // overfilling costs a heart; this many perfects in a row wins one back
   mults: [1,2,3,5]                                 // the height zones
@@ -150,7 +157,9 @@ let save = {best:0,muted:false,name:"",pot:0,glass:0};
 try { save = {...save,...JSON.parse(localStorage.getItem('tallpour')||'{}')}; } catch {}
 // Sets already earned under older, lower scores stay earned
 if (!save.own) save.own = [0,15,40,70,110,160,220,300].flatMap((n,i) => save.best>=n ? [i] : []);
-const keep = () => { const v = JSON.stringify(save); try { localStorage.setItem('tallpour',v); } catch {} window.nativeSave?.(v); };
+const DEV = /[?&]dev\b/.test(location.search);
+if (DEV) save = {...save,name:save.name||'Dev',own:SETS.map((x,i) => i)};
+const keep = () => { if (DEV) return; const v = JSON.stringify(save); try { localStorage.setItem('tallpour',v); } catch {} window.nativeSave?.(v); };
 
 let W,H,k,LOW=166,HIGH;
 const size = () => {
@@ -161,7 +170,7 @@ const size = () => {
 addEventListener('resize',() => { size(); pot.h = Math.min(pot.h,HIGH); }); size();
 
 // World: x=0 is the cup's centre, y=0 the table top, up is positive for heights
-let lives = 3, quake = 0, state,cup,old,pot,drops,parts,pops,score,served,streak,held=false,clock=0,overAt=0,shake=0,hue=0,flood=0;
+const PAIR = 148; let lives = 3, quake = 0, state,cup,old,pot,drops,parts,pops,score,served,streak,held=false,clock=0,overAt=0,shake=0,hue=0,flood=0;
 const sit = {rounds:0,time:0};
 const teaNo = () => Math.floor(served/PER_TEA);
 
@@ -194,7 +203,7 @@ const MAJ = [0,2,4,5,7,9,11], MIN = [0,2,3,5,7,8,10], HIJ = [0,1,4,5,7,8,10], HA
 const TUNES = [
   {root:60,sp:.142,n:16,sc:MAJ,ch:[0,5,3,4],v:'uke',rel:1,mel:['4.7.9.7.4...2.4.','4.7.9.b.9...7...','2.4.7.9.7.4.2.4.','4...6...8.7.6...'],bass:'0.....0.4.....4.',stab:'...x..x....x..x.',drum:['k..h..h.s..h..h.']},
   {root:62,sp:.185,n:6,sc:MAJ,ch:[0,0,4,4,3,0,4,0],v:'box',mel:['4.7.9.','b.9.7.','8.6.4.','6.8.b.','a.7.5.','9.7.4.','8.9.6.','7.....'],bass:'0.....',stab:'..x.x.',drum:['k.h.h.']},
-  {root:62,sp:.128,n:12,sc:HIJ,ch:[0,0,0,0],v:'oud',mel:['4.34.32.1.0.','2.34.5.4.3..','4.56.5.4.32.','1.2.1.0.0...'],bass:'0..0..4..0..',stab:'',drum:['D.sT.sD.TT.s']},
+  {root:62,sp:.148,n:12,sc:HIJ,ch:[0,0,0,0,0,0,0,0],v:'oud',mel:['4..4.54..3..','3..3.43..2..','2..2.32..1..','1..2..0.....','7..7.87..6..','6..6.76..5..','5..4..3..2..','1..2..0.....'],bass:'0.....0..4..',stab:'',drum:['D.TT.TD.TT.T','D.TT.TD.Ts.s']},
   {root:62,sp:.158,n:16,sc:PEN,ch:[0,0,0,0],v:'zheng',mel:['5.6.8...6.5.4...','3.4.5...4.3.0...','5.6.8.a.8.6.5...','4.3.4.6.5.......'],bass:'0.......3.......',stab:'',arp:1,drum:['w.....w...w.....']},
   {root:60,sp:.128,n:16,sc:[0,2,4,5,7,9,10],ch:[0,0,0,0],v:'sitar',mel:['0.2.3.4.3.2.1.0.','4.4.5.6.5.4.3...','7.6.5.4.5.4.3.2.','3.2.1.2.0.......'],bass:'0...4...0...4...',stab:'',drone:1,drum:['G.NN.NG.G.NN.NN.']},
   {root:57,sp:.150,n:9,sc:HAR,ch:[0,0,0,0,3,0,4,0],v:'reed',mel:['4.3.2.12.','3.4.5.4..','5.4.3.23.','2.1.0....','7.6.7.89.','9.8.7.4..','6.5.4.34.','2.1.0....'],bass:'0.4.0.4..',stab:'',drum:['D.T.D.T.T','D.T.DTTT.']},
@@ -203,7 +212,7 @@ const TUNES = [
   {root:57,sp:.122,n:16,sc:MIN,ch:[0,5,2,6],v:'synth',rel:1,mel:['0.4.7.4.9.7.4.7.','0.4.7.4.9.b.9.7.'],bass:'0.00.00.0.00.00.',stab:'....x.......x...',drum:['k.h.s.h.k.hks.h.']}
 ];
 // each voice: wave, brightness, length, attack, wobble, slide up into the note, volume
-const VOICES = {uke:['triangle',9,.42,.004,0,0,.20],box:['sine',12,.7,.003,0,0,.17],oud:['sawtooth',5,.34,.003,0,-.5,.15],zheng:['triangle',14,.9,.003,5,-.25,.18],sitar:['sawtooth',9,.5,.003,6,-1,.105],
+const VOICES = {uke:['triangle',9,.42,.004,0,0,.20],box:['sine',12,.7,.003,0,0,.17],oud:['sawtooth',5,.46,.003,0,0,.15],zheng:['triangle',14,.9,.003,5,-.25,.18],sitar:['sawtooth',9,.5,.003,6,-1,.105],
   reed:['square',4,.26,.03,6,-.35,.085],koto:['triangle',12,.75,.002,0,.18,.2],brass:['sawtooth',4,.26,.025,0,0,.10],synth:['sawtooth',5,.2,.004,0,0,.09]};
 const beat = (a,out,i,step,t) => { // schedules one step of tune i at time t on any audio context
   const m = TUNES[i], bar = Math.floor(step/m.n), x = step%m.n, ch = m.ch[bar%m.ch.length], hz = d => 440*2**((m.root-69+m.sc[((d%m.sc.length)+m.sc.length)%m.sc.length]+12*Math.floor(d/m.sc.length))/12), at = q => q===undefined||q==='.' ? null : parseInt(q,36);
@@ -256,6 +265,12 @@ const newCup = () => {
   if (on(TUNE.slideFrom)) cup.slide = Math.min(36,14+served*.7);
   if (on(TUNE.quakeFrom)) cup.quake = Math.min(1,.5+served*.015);
   if (on(TUNE.bobFrom)) { cup.bob = Math.min(.09,.05+served*.001); cup.base = Math.min(cup.base,.93-cup.bob-cup.band/2); }
+  const intro = n => [TUNE.slideFrom,TUNE.quakeFrom,TUNE.bobFrom,TUNE.pairFrom,TUNE.steamFrom,TUNE.leakFrom,TUNE.darkFrom].includes(n);
+  if (served===TUNE.pairFrom || served>TUNE.pairFrom && !intro(served) && !intro(served+1) && Math.random()<Math.min(.35,.2+served*.004)) {
+    const s2 = set[Math.floor(Math.random()*set.length)], line = rnd(.72,.86);
+    cup.slide = cup.bob = 0; cup.base = cup.line; cup.limit *= 1.6;
+    cup.next = {...cup,s:s2,line,base:line,band:b/s2.h,second:1}; return;
+  }
   // one of these at a time: they stack with the older twists, not with each other
   const late = [['steam',TUNE.steamFrom],['leak',TUNE.leakFrom],['dark',TUNE.darkFrom]].filter(x => served>=x[1]), now = late.find(x => served===x[1]);
   if (now) cup[now[0]] = 1; else if (late.length && Math.random()<Math.min(.75,.4+(served-TUNE.steamFrom)*.015)) cup[late[Math.floor(Math.random()*late.length)][0]] = 1;
@@ -272,14 +287,23 @@ const serve = () => {
   const pts = good ? m*2+Math.min(streak-1,5) : 1;
   score += pts; served++; cup.mood = good?1:.4;
   pop('+'+pts,0,cup.s.h+72,48); pop(good ? (streak>1?'Perfect x'+streak:'Perfect') : 'Too full',0,cup.s.h+38,24,good?'#fff':'#ffb3c0');
-  if (!good) { lives--; tone(200,.25,'triangle',.18,120); buzz([20,30]); if (lives<=0) return die('full'); }
+  if (!good) { if (!forever) lives--; tone(200,.25,'triangle',.18,120); buzz([20,30]); if (lives<=0) return die('full'); }
   else if (streak%TUNE.healEvery===0 && lives<TUNE.hearts) { lives++; pop('Heart back',90,60,22,'#ffb3c0'); }
   tone(note(streak),.3,'triangle',.2); if (good) { tone(note(streak+2),.35,'sine',.14,note(streak+2),.07); buzz(18); }
   if (served%PER_TEA===0) pop('Level '+(teaNo()+1),0,cup.s.h+150,40);
-  const news = served===TUNE.slideFrom ? 'Cups slide now' : served===TUNE.quakeFrom ? 'The table shakes now' : served===TUNE.bobFrom ? 'The white band moves now' : served===TUNE.steamFrom ? 'Steam hides the band' : served===TUNE.leakFrom ? 'This one leaks' : served===TUNE.darkFrom ? 'Lights out' : served%PER_TEA===0 ? look(teaNo()).name : '';
+  const news = served===TUNE.slideFrom ? 'Cups slide now' : served===TUNE.quakeFrom ? 'The table shakes now' : served===TUNE.bobFrom ? 'The white band moves now' : served===TUNE.pairFrom ? 'Two glasses, one timer' : served===TUNE.steamFrom ? 'Steam hides the band' : served===TUNE.leakFrom ? 'This one leaks' : served===TUNE.darkFrom ? 'Lights out' : served%PER_TEA===0 ? look(teaNo()).name : '';
   if (news) pop(news,0,cup.s.h+114,22);
   state = 'swap'; cup.leave = 0; ui();
 };
+// spilling or running out of time costs a heart, exactly like overfilling. The game only ends at zero hearts
+const miss = why => {
+  streak = 0; if (!forever) lives--;
+  if (lives<=0) return die(why);
+  held = false; cup.mood = -1; state = 'swap'; cup.leave = why==='spill' ? -.35 : -.1; buzz([30,40,50]);
+  if (why==='spill') { splash(0,cup.s.h,26,220); tone(300,.35,'sawtooth',.08,80); } else tone(240,.35,'triangle',.18,110);
+  pop(why==='spill'?'Spilled':'Too slow',0,cup.s.h+60,34,'#ffb3c0'); ui();
+};
+let forever = false;
 const die = why => {
   const airborne = !held; held = false; state = 'over'; overAt = clock; shake = calm?0:1; cup.mood = -1; sit.rounds++;
   const was = save.best, rec = score>was; if (rec) save.best = score; keep();
@@ -288,7 +312,7 @@ const die = why => {
   buzz([30,40,70]);
   $('final').textContent = rec ? 'New best: '+score : 'You scored '+score;
   const gap = was-score;
-  $('msg').textContent = (why==='full' ? 'Three cups too full. Stop inside the white band.' : why==='slow' ? 'Too slow. The cup gave up on you.' : airborne ? 'You let go, but the tea in the air still landed.' : 'You kept pouring. Let go sooner.')
+  $('msg').textContent = (why==='full' ? 'Out of hearts. Stop inside the white band.' : why==='slow' ? 'Out of hearts. That cup took too long.' : airborne ? 'Out of hearts. You let go, but the tea in the air still landed.' : 'Out of hearts. Let go sooner.')
     +(rec||!was ? '' : gap===0 ? ' You tied your best.' : gap<=6 ? ' Just '+gap+' short of your best.' : ' Your best is '+was+'.');
   ui();
 };
@@ -311,9 +335,9 @@ const step = dt => {
   if (playing) sit.time += dt;
   const pouring = held && playing, pace = Math.min(TUNE.rateMax,1+served*TUNE.ratePerCup);
   if (pouring && pot.tilt>.3) pot.h = Math.min(HIGH,pot.h+(HIGH-LOW)/TUNE.rise*pace*dt);
-  else if (!pouring) pot.h = Math.max(LOW,pot.h-(drops.length?120:1100)*dt);
+  else if (!pouring && !(cup.next&&state==='swap') && !(cup.second&&state==='play'&&!cup.poured)) pot.h = Math.max(LOW,pot.h-(drops.length?120:1100)*dt);
   pot.tilt += ((pouring?1:0)-pot.tilt)*(1-Math.pow(.00001,dt));
-  if (pouring) { cup.m = TUNE.mults[zone(pot.h)]; drops.push({y:pot.h,v:160,amt:TUNE.rate*pace*dt*(1+quake*.45*Math.sin(clock*17))}); }
+  if (pouring) { cup.poured = 1; cup.m = TUNE.mults[zone(pot.h)]; drops.push({y:pot.h,v:160,amt:TUNE.rate*pace*dt*(1+quake*.45*Math.sin(clock*17))}); }
   else if (drops.length) drops[drops.length-1].end = true;
   if (state==='play') { cup.dx = calm?0:Math.sin(cup.t*(2.2+served*.03))*cup.slide; if (held||!drops.length&&cup.lv<.02) cup.bt = (cup.bt||0)+dt; cup.line = cup.base+Math.sin((cup.bt||0)*2.6)*cup.bob; /* the band freezes when you let go */ }
   else cup.dx *= Math.pow(.001,dt);
@@ -323,7 +347,7 @@ const step = dt => {
   let landed = false;
   for (const d of drops) { d.v += TUNE.gravity*dt; d.y -= d.v*dt;
     if (d.y<=surf+4) { d.dead = true; landed = true;
-      if (state==='play') { cup.lv += d.amt/(2*cup.s.w(clamp(cup.lv,0,1))*cup.s.h); if (cup.lv>=1) { cup.lv = 1; die('spill'); } } } }
+      if (state==='play') { cup.lv += d.amt/(2*cup.s.w(clamp(cup.lv,0,1))*cup.s.h); if (cup.lv>=1) { cup.lv = 1; for (const q of drops) q.dead = true; miss('spill'); } } } }
   drops = drops.filter(d => !d.dead);
   if (landed) { cup.wob = 1; if (Math.random()<.35) parts.push({x:rnd(-6,6),y:surf+4,vx:rnd(-50,50),vy:rnd(60,130),r:rnd(1.5,3.5),l:.35}); }
   cup.wob = Math.max(0,cup.wob-dt*2.5);
@@ -334,11 +358,13 @@ const step = dt => {
     const full = cup.lv>=cup.line-cup.band;
     cup.still = !held && !drops.length ? cup.still+dt : 0;
     if (full && cup.still>.12) serve();
-    else if (cup.t>cup.limit && !full && !drops.length && !held) die('slow');
-    else if (cup.t>cup.limit+.8 && !full) die('slow');
+    else if (cup.t>cup.limit && !full && !drops.length && !held) miss('slow');
+    else if (cup.t>cup.limit+.8 && !full) miss('slow');
+    if (cup.next) cup.next.x = cup.x+PAIR;
   } else if (state==='swap') {
     cup.leave += dt;
-    if (cup.leave>.42) { old = cup; old.x = 0; newCup(); state = 'play'; ui(); }
+    if (cup.next && cup.leave>.2) { const t = cup.t; old = cup; old.x = 0; cup = {...old.next,x:PAIR,t}; old.next = null; state = 'play'; ui(); }
+    else if (cup.leave>.42) { old = cup; old.x = 0; newCup(); state = 'play'; ui(); }
   } else if (state==='over') flood = Math.min(1,flood+dt*1.6);
   if (old) { old.x -= dt*1100; if (old.x<-360) old = null; }
   for (const p of parts) { p.l -= dt; p.vy -= 700*dt; p.x += p.vx*dt; p.y += p.vy*dt; } parts = parts.filter(p => p.l>0);
@@ -561,6 +587,7 @@ const draw = () => {
     if (held&&state==='play') pts.push(pot.h); seg(pts);
   };
   if (old) drawCup(old,false);
+  if (cup.next) drawCup(cup.next,false);
   stream(); drawCup(cup,true);
   if (cup.steam&&state==='play') { // steam drifts over the band: you see it first, then in glimpses
     const y = -cup.line*cup.s.h-9, a = clamp((cup.t-.55)*3,0,1)*clamp(.62+.75*Math.sin(cup.t*3.4-2.2),0,1); g.globalAlpha=a;
@@ -601,7 +628,7 @@ const showMute = () => { $('mute').textContent = save.muted?'Sound off':save.qui
 $('mute').onclick = () => { if (save.muted) save.muted = save.quiet = false; else if (save.quiet) save.muted = true; else save.quiet = true; keep(); wake(); showMute(); $('mute').blur(); }; showMute();
 
 // ---------- Player name and tea sets ----------
-const sheetOpen = () => ['who','shopSheet','privacySheet'].some(i => !$(i).hidden);
+const sheetOpen = () => ['who','shopSheet','privacySheet','devSheet'].some(i => !$(i).hidden);
 $('privacy').onclick = () => { $('privacySheet').hidden = false; };
 $('privacyDone').onclick = () => { $('privacySheet').hidden = true; };
 $('me').onclick = () => { $('name').value = save.name; $('who').hidden = false; $('name').focus(); };
@@ -624,17 +651,27 @@ $('close').onclick = () => { $('shopSheet').hidden = true; ui(); };
 $('tabAll').onclick = () => { tab = 'all'; shop(); }; $('tabPot').onclick = () => { tab = 'pot'; shop(); }; $('tabGlass').onclick = () => { tab = 'glass'; shop(); };
 $('sets').onclick = e => { const b = e.target.closest('button'); if (!b||b.disabled) return; if (tab==='all') save.pot = save.glass = +b.dataset.i; else save[tab] = +b.dataset.i; keep(); wake(); ui(); const y = $('sets').scrollTop; shop(); $('sets').scrollTop = y; };
 if (!save.name) $('who').hidden = false;
+if (DEV) {
+  const jumps = [['First cup',0],['Sliding',TUNE.slideFrom],['Shaking',TUNE.quakeFrom],['Two glasses',TUNE.pairFrom],['Moving band',TUNE.bobFrom],['Steam',TUNE.steamFrom],['Leak',TUNE.leakFrom],['Lights out',TUNE.darkFrom],['Cup 40',40]];
+  const show = () => { $('devMusic').innerHTML = SETS.map((x,i) => `<button data-i="${i}" aria-pressed="${save.pot===i}">${x.name}</button>`).join(''); $('devSafe').textContent = forever?'Endless hearts: on':'Endless hearts: off'; $('devSafe').setAttribute('aria-pressed',forever); };
+  $('dev').hidden = false; $('devJump').innerHTML = jumps.map(x => `<button data-n="${x[1]}">${x[0]}</button>`).join('');
+  $('dev').onclick = () => { held = false; $('devSheet').hidden = false; show(); };
+  $('devDone').onclick = () => { $('devSheet').hidden = true; };
+  $('devMusic').onclick = e => { const b = e.target.closest('button'); if (!b) return; save.pot = save.glass = +b.dataset.i; save.muted = save.quiet = false; showMute(); wake(); ui(); show(); };
+  $('devSafe').onclick = () => { forever = !forever; show(); };
+  $('devJump').onclick = e => { const b = e.target.closest('button'); if (!b) return; wake(); reset(); served = +b.dataset.n; hue = teaNo(); newCup(); cup.x = 0; if (cup.next) cup.next.x = PAIR; $('devSheet').hidden = true; state = 'play'; ui(); };
+}
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({name:$('name').value})); hot?.ready?.(d => { if (d?.name) $('name').value = d.name; });
 
 reset();
 let last = performance.now(), auto = true;
-const loop = n => { if (auto) { let d = clamp((n-last)/1000,0,.05); while (d>0) { step(Math.min(d,1/120)); d -= 1/120; } } last = n; draw(); requestAnimationFrame(loop); };
+const loop = n => { if (auto&&$('devSheet').hidden) { let d = clamp((n-last)/1000,0,.05); while (d>0) { step(Math.min(d,1/120)); d -= 1/120; } } last = n; draw(); requestAnimationFrame(loop); };
 requestAnimationFrame(loop);
 // For testing and filming: tallpour.stats() in a console gives rounds and average length
-window.tallpour = {beat,TUNES,GLASSES,down,up,save,shop,step,draw,TUNE,auto:v=>auto=v,stats:()=>({rounds:sit.rounds,averageSeconds:sit.rounds?+(sit.time/sit.rounds).toFixed(1):0}),
+window.tallpour = {SETS,beat,TUNES,GLASSES,down,up,save,shop,step,draw,TUNE,auto:v=>auto=v,stats:()=>({rounds:sit.rounds,averageSeconds:sit.rounds?+(sit.time/sit.rounds).toFixed(1):0}),
   view:()=>({state,score,served,streak,held,lv:cup.lv,line:cup.line,band:cup.band,x:cup.x,t:cup.t,lives,limit:cup.limit,quake,h:pot.h,m:cup.m,
     final:(()=>{let v=cup.lv;for(const d of drops)v+=d.amt/(2*cup.s.w(clamp(v,0,1))*cup.s.h);return v;})(),
-    steam:cup.steam,leak:cup.leak,dark:cup.dark,speed:TUNE.rate*Math.min(TUNE.rateMax,1+served*TUNE.ratePerCup)/(2*cup.s.w(cup.line)*cup.s.h)})};
+    steam:cup.steam,pair:!!cup.next,second:cup.second,mood:cup.mood,leak:cup.leak,dark:cup.dark,speed:TUNE.rate*Math.min(TUNE.rateMax,1+served*TUNE.ratePerCup)/(2*cup.s.w(cup.line)*cup.s.h)})};
 });
 </script>
 </body>
