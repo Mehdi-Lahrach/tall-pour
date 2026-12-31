@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tall Pour</title>
+<meta name="description" content="Hold to pour. Let go before it spills. A one-thumb tea pouring game.">
+<meta property="og:title" content="Tall Pour"><meta property="og:description" content="Hold to pour. Let go before it spills.">
+<meta property="og:image" content="https://mehdi-lahrach.github.io/tall-pour/icon-512.png">
+<link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+@font-face{font-family:Chango;src:url(chango.woff2) format("woff2")}
+@font-face{font-family:Nunito;font-weight:800;src:url(nunito-ext-800.woff2) format("woff2");unicode-range:U+0100-02FF,U+1E00-1EFF}
+@font-face{font-family:Nunito;font-weight:800;src:url(nunito-800.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+</style>
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#3f9fe6;color:#fff;font:800 17px/1.4 Nunito,system-ui,sans-serif;color-scheme:dark;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,#score,#final{font-family:Chango,"Arial Black",Impact,sans-serif;font-weight:400;margin:0;line-height:1.02}
+#score,#panel{text-shadow:0 3px 0 #14263f40}
+#score{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:18px;font-size:46px;pointer-events:none}
+#hearts{position:fixed;top:calc(68px + env(safe-area-inset-top,0px));left:18px;display:flex;gap:5px;pointer-events:none}#hearts svg{width:27px;height:25px}
+#mute{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;height:44px;padding:0 14px;border:0;border-radius:22px;background:#0f2a4a55;color:#fff;font:inherit;font-size:15px;cursor:pointer}
+#mute:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#panel{position:fixed;top:calc(70px + env(safe-area-inset-top,0px));left:18px;right:18px;pointer-events:none;text-align:center}
+h1{font-size:clamp(42px,13vw,64px)}
+#final{font-size:clamp(32px,9.5vw,46px)}
+#panel p{margin:8px auto 0;max-width:19em}
+#bar{height:12px;border-radius:6px;background:#14263f40;max-width:240px;margin:12px auto 0;overflow:hidden}#bar i{display:block;height:100%;border-radius:6px;background:#fff}
+#home{position:fixed;bottom:calc(58px + env(safe-area-inset-bottom,0px));left:16px;right:16px;display:flex;justify-content:center;gap:10px}
+.b{min-height:50px;padding:0 20px;border:0;border-radius:25px;background:#14263f;color:#fff;font:inherit;cursor:pointer;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b.w{background:#fff;color:#14263f}
+.b:focus-visible,#sets button:focus-visible,#tabs button:focus-visible{outline:3px solid #e0314f;outline-offset:2px}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:auto;max-width:560px;max-height:86%;background:#fff;color:#14263f;border-radius:28px 28px 0 0;padding:12px 16px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;box-shadow:0 0 0 100vmax #14263f80}
+.sheet::before{content:"";width:40px;height:5px;border-radius:3px;background:#14263f33;margin:0 auto;flex:none}
+.sheet h2{font:400 26px/1.1 Chango,"Arial Black",Impact,sans-serif;margin:0}.sheet p{margin:0}
+#who{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.link{min-height:44px;border:0;background:none;color:#14263f;font:inherit;text-decoration:underline;cursor:pointer}
+#policy{overflow-y:auto;touch-action:pan-y;display:grid;gap:10px;font-weight:700}
+#name{font:inherit;font-size:20px;height:56px;border:3px solid #14263f;border-radius:16px;padding:0 16px;width:100%;color:#14263f;background:#fff;color-scheme:light;user-select:text;-webkit-user-select:text}
+#top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#tabs{display:flex;background:#14263f14;border-radius:16px;padding:4px}
+#tabs button{flex:1;height:44px;border:0;border-radius:12px;background:none;color:#14263f;font:inherit;cursor:pointer}#tabs button[aria-pressed=true]{background:#14263f;color:#fff}
+#sets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow-y:auto;touch-action:pan-y;padding:4px}
+#sets button{border:4px solid transparent;border-radius:20px;background:#d9ecfb;color:#14263f;font:inherit;padding:6px 6px 10px;cursor:pointer;line-height:1.2}
+#sets button[aria-pressed=true]{border-color:#e0314f}#sets button:disabled{background:#e4e7ec;cursor:default}
+#sets canvas{position:static;width:100%;height:auto;aspect-ratio:3/2}#sets button:disabled canvas{opacity:.45}
+#sets small{display:block;font-size:14px}
+#foot{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom,0px));left:16px;right:16px;text-align:center;pointer-events:none;font-size:18px;color:#14263f}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Game. Hold to pour, let go to stop. On a keyboard, hold space."></canvas>
+<div id="score" hidden>0</div>
+<div id="hearts" role="img" hidden><svg viewBox="0 0 24 22"><path fill="#e0314f" stroke="#fff" stroke-width="2" d="M12 20C4 14 1.5 10.500 1.500 7A5.500 5.500 0 0 1 12 4.500A5.500 5.500 0 0 1 22.500 7C22.500 10.500 20 14 12 20Z"/></svg><svg viewBox="0 0 24 22"><path fill="#e0314f" stroke="#fff" stroke-width="2" d="M12 20C4 14 1.5 10.500 1.500 7A5.500 5.500 0 0 1 12 4.500A5.500 5.500 0 0 1 22.500 7C22.500 10.500 20 14 12 20Z"/></svg><svg viewBox="0 0 24 22"><path fill="#e0314f" stroke="#fff" stroke-width="2" d="M12 20C4 14 1.5 10.500 1.500 7A5.500 5.500 0 0 1 12 4.500A5.500 5.500 0 0 1 22.500 7C22.500 10.500 20 14 12 20Z"/></svg></div>
+<button id="mute" aria-pressed="false">Sound on</button>
+<div id="panel"><h1 id="title">Tall Pour</h1><div id="final" hidden></div><p id="msg"></p><div id="bar"><i></i></div><p id="next"></p></div>
+<div id="home"><button class="b w" id="shop">Tea sets</button><button class="b" id="me">Name</button></div>
+<div id="foot">Hold anywhere to pour</div>
+<form class="sheet" id="who" hidden><h2>Who's pouring?</h2><p>Pick a player name. It stays on this device.</p><input id="name" maxlength="14" autocomplete="off" aria-label="Player name" placeholder="Your name"><button class="b" id="go" style="max-width:none">Start pouring</button><button type="button" class="link" id="privacy">Privacy policy</button></form>
+<div class="sheet" id="privacySheet" role="dialog" aria-label="Privacy policy" hidden><h2>Privacy policy</h2><div id="policy"><p>Tall Pour does not collect any personal data.</p><p>Your player name, scores, unlocked tea sets and sound setting are saved only on this device. They are never sent to us or to anyone else.</p><p>The game has no ads, no tracking, no analytics and no account.</p><p>To erase everything, delete the app, or clear this site's data if you play in a browser.</p></div><button class="b" id="privacyDone" style="max-width:none">Done</button></div>
+<div class="sheet" id="shopSheet" role="dialog" aria-label="Tea sets" hidden><div id="top"><h2>Tea sets</h2><button class="b" id="close">Done</button></div><div id="tabs"><button id="tabPot" aria-pressed="true">Teapot</button><button id="tabGlass" aria-pressed="false">Glass</button></div><div id="sets"></div></div>
+<script src="capacitor.js"></script>
+<script src="haptics.js"></script>
+<script src="preferences.js"></script>
+<script src="native.js"></script>
+<script>
+nativeReady.then(() => {
+// ---------- Tuning: change these to change how the game feels ----------
+const TUNE = {
+  rate: 6600, ratePerCup: 0.04, rateMax: 2.7,       // how fast tea pours, and how that grows with each cup
+  rise: 1.45,                                      // seconds for the pot to climb to the top on the first cup
+  band: 12, bandPerCup: 0.3, bandMin: 3.5,         // half the height of the white band
+  gravity: 2500,                                   // lower = more tea hanging in the air
+  time: 7, timePerCup: 0.16, timeMin: 1.9,         // seconds per cup: relaxed at first, tight later
+  slideFrom: 5, quakeFrom: 8, bobFrom: 12,         // cup number where cups slide, the table shakes, the band moves
+  hearts: 3, healEvery: 5,                         // overfilling costs a heart; this many perfects in a row wins one back
+  mults: [1,2,3,5]                                 // the height zones
+};
+// need = best score that unlocks it. pot and glass can be mixed freely.
+const SETS = [
+  {name:'Classic',need:0,flag:'',body:'round',c:'#fff6ea',sh:'#e3cdb8',a:'#e0314f',mo:'stripe',rim:'#ffffff',dish:'#ffffff',handle:1},
+  {name:'English',need:25,flag:'uk',body:'round',c:'#ffffff',sh:'#cfdaf0',a:'#2f55b8',mo:'flower',rim:'#ffffff',dish:'#2f55b8',handle:1},
+  {name:'Moroccan',need:75,flag:'ma',body:'pear',c:'#eef2f5',sh:'#a9b6c2',a:'#c79a2e',mo:'arch',rim:'#ffd766',dish:'#d5dde4',handle:0},
+  {name:'Chinese',need:150,flag:'cn',body:'squat',c:'#b5533a',sh:'#81331f',a:'#5e2214',mo:'wave',rim:'#ffffff',dish:'#1f4fa8',handle:0},
+  {name:'Indian',need:250,flag:'in',body:'round',arch:1,c:'#f0a84b',sh:'#b86a1e',a:'#8a4312',mo:'zig',rim:'#ffe2b0',dish:'#e8862e',handle:0},
+  {name:'Turkish',need:375,flag:'tr',body:'stack',c:'#e9eef2',sh:'#a3b0bc',a:'#22303f',mo:'dots',rim:'#ffe08a',dish:'#e0314f',handle:0},
+  {name:'Japanese',need:525,flag:'jp',body:'squat',arch:1,c:'#3d4654',sh:'#222936',a:'#141922',mo:'dots',rim:'#ffffff',dish:'#3d4654',handle:0},
+  {name:'Pure gold',need:700,flag:'',body:'pear',c:'#ffdf6b',sh:'#d99a18',a:'#b3700a',mo:'flower',rim:'#ffdf6b',dish:'#ffdf6b',handle:1},
+  {name:'Midnight',need:1000,flag:'',body:'stack',c:'#3d4654',sh:'#1d2430',a:'#ff4f9a',mo:'zig',rim:'#ff8fc0',dish:'#1d2430',handle:1}
+];
+// w(u) is the inside half-width at height u (0 = bottom, 1 = rim)
+const CUPS = [
+  {h:112,w:u=>50+4*u},
+  {h:104,w:u=>34+30*u},
+  {h:138,w:u=>36+2*u},
+  {h:122,w:u=>42+13*Math.cos(u*5.2)},
+  {h:96, w:u=>30+40*Math.sqrt(u)},
+  {h:140,w:u=>u<.5?54-8*u:50-24*Math.min(1,(u-.5)/.25)}
+];
+const TEAS = [
+  {name:'Black tea',tea:'#c4501b',top:'#e8813a',wall:'#3f9fe6',table:'#ffd9c2',edge:'#e9a98a'},
+  {name:'Hibiscus',tea:'#c2154a',top:'#ec4f78',wall:'#e58a00',table:'#fff0d6',edge:'#e6c48f'},
+  {name:'Matcha',tea:'#5f9e1f',top:'#93cc48',wall:'#f2748f',table:'#ffe3e3',edge:'#e3a5ab'},
+  {name:'Blue pea',tea:'#2b46c8',top:'#6079f0',wall:'#ff8552',table:'#ffe9d6',edge:'#e2b18f'},
+  {name:'Milk tea',tea:'#c08a5a',top:'#e6bd93',wall:'#2a8f9c',table:'#ffdccb',edge:'#dba48c'}
+];
+const PER_TEA = 7, TABLE = 185, INK = '#14263f';
+
+const $ = i => document.getElementById(i), cv = $('c'), main = cv.getContext('2d'); let g = main;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU = Math.PI*2, clamp = (v,a,b) => Math.max(a,Math.min(b,v)), rnd = (a,b) => a+Math.random()*(b-a), lerp = (a,b,t) => a+(b-a)*t;
+let save = {best:0,muted:false,name:"",pot:0,glass:0};
+try { save = {...save,...JSON.parse(localStorage.getItem('tallpour')||'{}')}; } catch {}
+// Sets already earned under older, lower scores stay earned
+if (!save.own) save.own = [0,15,40,70,110,160,220,300].flatMap((n,i) => save.best>=n ? [i] : []);
+const keep = () => { const v = JSON.stringify(save); try { localStorage.setItem('tallpour',v); } catch {} window.nativeSave?.(v); };
+
+let W,H,k,LOW=166,HIGH;
+const size = () => {
+  const d = Math.min(devicePixelRatio||1,2.5); W = innerWidth; H = innerHeight;
+  cv.width = W*d; cv.height = H*d; k = Math.min(W/400,H/700); g.setTransform(d,0,0,d,0,0);
+  HIGH = clamp(H/k-TABLE-150,330,600);
+};
+addEventListener('resize',() => { size(); pot.h = Math.min(pot.h,HIGH); }); size();
+
+// World: x=0 is the cup's centre, y=0 the table top, up is positive for heights
+let lives = 3, quake = 0, state,cup,old,pot,drops,parts,pops,score,served,streak,held=false,clock=0,overAt=0,shake=0,hue=0,flood=0;
+const sit = {rounds:0,time:0};
+const teaNo = () => Math.floor(served/PER_TEA);
+
+// ---------- Sound: the pour rises in pitch as the cup fills, like a real one ----------
+let ac,hiss,hissF;
+const wake = () => {
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext||window.webkitAudioContext)();
+      const b = ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate), a = b.getChannelData(0);
+      for (let i=0;i<a.length;i++) a[i] = Math.random()*2-1;
+      const s = ac.createBufferSource(); s.buffer = b; s.loop = true;
+      hissF = ac.createBiquadFilter(); hissF.type = 'bandpass'; hissF.Q.value = 5; hiss = ac.createGain(); hiss.gain.value = 0;
+      s.connect(hissF).connect(hiss).connect(ac.destination); s.start();
+    }
+    if (ac.state!=='running') ac.resume();
+  } catch {}
+};
+const tone = (f,t=.15,type='sine',v=.16,to=f,delay=0) => {
+  if (!ac||save.muted) return;
+  const o = ac.createOscillator(), a = ac.createGain(), n = ac.currentTime+delay;
+  o.type = type; o.frequency.setValueAtTime(f,n); o.frequency.exponentialRampToValueAtTime(to,n+t);
+  a.gain.setValueAtTime(v,n); a.gain.exponentialRampToValueAtTime(.001,n+t);
+  o.connect(a).connect(ac.destination); o.start(n); o.stop(n+t);
+};
+const SCALE = [0,2,4,7,9,12,14,16,19,21,24], note = i => 392*2**(SCALE[Math.min(i,10)]/12);
+const buzz = p => { try { if (!save.muted) (window.nativeBuzz||navigator.vibrate?.bind(navigator))?.(p); } catch {} };
+
+// ---------- Rules ----------
+const zone = h => clamp(Math.floor((h-LOW)/(HIGH-LOW)*4),0,3);
+const newCup = () => {
+  const s = CUPS[served<2 ? served : Math.floor(Math.random()*CUPS.length)], b = Math.max(TUNE.bandMin,TUNE.band-served*TUNE.bandPerCup);
+  cup = {s,lv:0,line:served<2 ? .7 : rnd(Math.min(.84,.72+served*.004),.84+Math.min(.07,served*.003)),band:b/s.h,x:330,dx:0,m:1,slide:0,bob:0,t:0,limit:Math.max(TUNE.timeMin,TUNE.time-served*TUNE.timePerCup),still:0,mood:0,wob:0};
+  cup.base = cup.line;
+  // each twist is guaranteed when it is introduced, then turns up more and more often
+  const odds = Math.min(.85,.35+served*.015), on = from => served===from || (served>from && Math.random()<odds);
+  if (on(TUNE.slideFrom)) cup.slide = Math.min(36,14+served*.7);
+  if (on(TUNE.quakeFrom)) cup.quake = Math.min(1,.5+served*.015);
+  if (on(TUNE.bobFrom)) { cup.bob = Math.min(.09,.05+served*.001); cup.base = Math.min(cup.base,.93-cup.bob-cup.band/2); }
+};
+const reset = () => {
+  score = served = streak = quake = 0; lives = TUNE.hearts; drops = []; parts = []; pops = []; old = null; shake = flood = 0; held = false;
+  pot = {h:LOW,tilt:0}; newCup(); cup.x = 0; state = 'ready'; ui();
+};
+const pop = (t,x,y,s=30,c='#fff') => pops.push({t,x,y,s,c,l:1.1});
+const splash = (x,y,n,sp) => { for (let i=0;i<n;i++) parts.push({x,y,vx:rnd(-1,1)*sp,vy:rnd(.4,1.2)*sp,r:rnd(2,6),l:rnd(.4,.9)}); };
+const serve = () => {
+  const d = Math.abs(cup.lv-cup.line), good = d<=cup.band, m = cup.m;
+  streak = good ? streak+1 : 0;
+  const pts = good ? m*2+Math.min(streak-1,5) : 1;
+  score += pts; served++; cup.mood = good?1:.4;
+  pop('+'+pts,0,cup.s.h+72,48); pop(good ? (streak>1?'Perfect x'+streak:'Perfect') : 'Too full',0,cup.s.h+38,24,good?'#fff':'#ffb3c0');
+  if (!good) { lives--; tone(200,.25,'triangle',.18,120); buzz([20,30]); if (lives<=0) return die('full'); }
+  else if (streak%TUNE.healEvery===0 && lives<TUNE.hearts) { lives++; pop('Heart back',90,60,22,'#ffb3c0'); }
+  tone(note(streak),.3,'triangle',.2); if (good) { tone(note(streak+2),.35,'sine',.14,note(streak+2),.07); buzz(18); }
+  if (served%PER_TEA===0) pop('Level '+(teaNo()+1),0,cup.s.h+150,40);
+  const news = served===TUNE.slideFrom ? 'Cups slide now' : served===TUNE.quakeFrom ? 'The table shakes now' : served===TUNE.bobFrom ? 'The white band moves now' : served%PER_TEA===0 ? TEAS[teaNo()%TEAS.length].name : '';
+  if (news) pop(news,0,cup.s.h+114,22);
+  state = 'swap'; cup.leave = 0; ui();
+};
+const die = why => {
+  const airborne = !held; held = false; state = 'over'; overAt = clock; shake = calm?0:1; cup.mood = -1; sit.rounds++;
+  const was = save.best, rec = score>was; if (rec) save.best = score; keep();
+  fresh = SETS.flatMap((x,i) => { if (x.need>save.best||save.own.includes(i)) return []; save.own.push(i); return [x.name]; }); keep();
+  if (why==='spill') { splash(0,cup.s.h,34,250); tone(300,.5,'sawtooth',.09,60); } else tone(240,.5,'triangle',.18,90);
+  buzz([30,40,70]);
+  $('final').textContent = rec ? 'New best: '+score : 'You scored '+score;
+  const gap = was-score;
+  $('msg').textContent = (why==='full' ? 'Three cups too full. Stop inside the white band.' : why==='slow' ? 'Too slow. The cup gave up on you.' : airborne ? 'You let go, but the tea in the air still landed.' : 'You kept pouring. Let go sooner.')
+    +(rec||!was ? '' : gap===0 ? ' You tied your best.' : gap<=6 ? ' Just '+gap+' short of your best.' : ' Your best is '+was+'.');
+  ui();
+};
+let fresh = [];
+const ui = () => {
+  const home = state==='ready'||state==='over', nx = SETS.find((x,i) => !save.own.includes(i));
+  $('hearts').hidden = home; $('hearts').setAttribute('aria-label',lives+' hearts left'); [...$('hearts').children].forEach((h,i) => h.style.opacity = i<lives ? 1 : .22);
+  $('home').hidden = !home; $('me').textContent = save.name||'Your name'; $('shop').textContent = fresh.length ? 'New tea set!' : 'Tea sets';
+  $('bar').hidden = !nx; if (nx) $('bar').firstChild.style.width = Math.round(save.best/nx.need*100)+'%';
+  $('next').textContent = fresh.length ? 'You unlocked '+fresh.join(' and ')+'.' : nx ? nx.name+' set unlocks at '+nx.need : 'Every tea set unlocked';
+  $('score').hidden = state==='ready'||state==='over'; $('score').textContent = score;
+  $('panel').hidden = !(state==='ready'||state==='over'); $('foot').hidden = !(state==='ready'||state==='over');
+  $('title').hidden = state!=='ready'; $('final').hidden = state!=='over';
+  $('foot').textContent = state==='over' ? 'Tap to pour again' : 'Hold anywhere to pour';
+  if (state==='ready') $('msg').textContent = save.best ? 'Best score: '+save.best : 'Fill to the white band. Let go early: the tea in the air still lands.';
+};
+const step = dt => {
+  clock += dt;
+  const playing = state==='play';
+  if (playing) sit.time += dt;
+  const pouring = held && playing, pace = Math.min(TUNE.rateMax,1+served*TUNE.ratePerCup);
+  if (pouring && pot.tilt>.3) pot.h = Math.min(HIGH,pot.h+(HIGH-LOW)/TUNE.rise*pace*dt);
+  else if (!pouring) pot.h = Math.max(LOW,pot.h-(drops.length?120:1100)*dt);
+  pot.tilt += ((pouring?1:0)-pot.tilt)*(1-Math.pow(.00001,dt));
+  if (pouring) { cup.m = TUNE.mults[zone(pot.h)]; drops.push({y:pot.h,v:160,amt:TUNE.rate*pace*dt*(1+quake*.45*Math.sin(clock*17))}); }
+  else if (drops.length) drops[drops.length-1].end = true;
+  if (state==='play') { cup.dx = calm?0:Math.sin(cup.t*(2.2+served*.03))*cup.slide; if (held||!drops.length&&cup.lv<.02) cup.bt = (cup.bt||0)+dt; cup.line = cup.base+Math.sin((cup.bt||0)*2.6)*cup.bob; /* the band freezes when you let go */ }
+  else cup.dx *= Math.pow(.001,dt);
+  const qk = playing&&cup.quake ? cup.quake*Math.max(0,Math.sin(cup.t*7-1)+.35)/1.35 : 0; quake += (qk-quake)*(1-Math.pow(.0001,dt));
+  if (qk>.3 && !cup.rum) { cup.rum = 1; tone(58,.5,'sawtooth',.12,42); buzz([30,20,30,20,30]); } else if (qk===0) cup.rum = 0;
+  const surf = cup.lv*cup.s.h;
+  let landed = false;
+  for (const d of drops) { d.v += TUNE.gravity*dt; d.y -= d.v*dt;
+    if (d.y<=surf+4) { d.dead = true; landed = true;
+      if (state==='play') { cup.lv += d.amt/(2*cup.s.w(clamp(cup.lv,0,1))*cup.s.h); if (cup.lv>=1) { cup.lv = 1; die('spill'); } } } }
+  drops = drops.filter(d => !d.dead);
+  if (landed) { cup.wob = 1; if (Math.random()<.35) parts.push({x:rnd(-6,6),y:surf+4,vx:rnd(-50,50),vy:rnd(60,130),r:rnd(1.5,3.5),l:.35}); }
+  cup.wob = Math.max(0,cup.wob-dt*2.5);
+  if (state==='play') {
+    if (cup.x>0) { cup.x = Math.max(0,cup.x-dt*1100); }
+    cup.t += dt;
+    const full = cup.lv>=cup.line-cup.band;
+    cup.still = !held && !drops.length ? cup.still+dt : 0;
+    if (full && cup.still>.12) serve();
+    else if (cup.t>cup.limit && !full && !drops.length && !held) die('slow');
+    else if (cup.t>cup.limit+.8 && !full) die('slow');
+  } else if (state==='swap') {
+    cup.leave += dt;
+    if (cup.leave>.42) { old = cup; old.x = 0; newCup(); state = 'play'; ui(); }
+  } else if (state==='over') flood = Math.min(1,flood+dt*1.6);
+  if (old) { old.x -= dt*1100; if (old.x<-360) old = null; }
+  for (const p of parts) { p.l -= dt; p.vy -= 700*dt; p.x += p.vx*dt; p.y += p.vy*dt; } parts = parts.filter(p => p.l>0);
+  for (const p of pops) { p.l -= dt; p.y += 34*dt; } pops = pops.filter(p => p.l>0);
+  shake = Math.max(0,shake-dt*3); hue += (teaNo()-hue)*(1-Math.pow(.02,dt));
+  if (hiss) { const on = landed||(drops.length&&drops[0].y<surf+40&&state==='play'); hiss.gain.setTargetAtTime(on&&!save.muted?.32:0,ac.currentTime,.03); hissF.frequency.setTargetAtTime(420+cup.lv*cup.lv*1700,ac.currentTime,.03); }
+};
+
+// ---------- Drawing ----------
+const hex = (a,b,t) => '#'+[1,3,5].map(i => Math.round(lerp(parseInt(a.slice(i,i+2),16),parseInt(b.slice(i,i+2),16),t)).toString(16).padStart(2,'0')).join('');
+const col = key => { const n = Math.floor(hue+.001); return hex(TEAS[n%5][key],TEAS[(n+1)%5][key],clamp(hue-n,0,1)); };
+const dot = (x,y,r,c) => { g.fillStyle=c; g.beginPath(); g.arc(x,y,r,0,TAU); g.fill(); };
+const oval = (x,y,a,b,c,r=0) => { g.fillStyle=c; g.beginPath(); g.ellipse(x,y,a,b,r,0,TAU); g.fill(); };
+const line = (c,w,f) => { g.strokeStyle=c; g.lineWidth=w; g.lineCap=g.lineJoin='round'; g.beginPath(); f(); g.stroke(); };
+const FONT = 'Chango,"Arial Black",Impact,sans-serif';
+const shape = (s,a,b,pad=0) => { // cup outline between heights a and b
+  g.beginPath(); const n = 22;
+  for (let i=0;i<=n;i++) { const u=lerp(a,b,i/n); g.lineTo(-s.w(u)-pad,-u*s.h); }
+  for (let i=n;i>=0;i--) { const u=lerp(a,b,i/n); g.lineTo(s.w(u)+pad,-u*s.h); }
+  g.closePath();
+};
+const drawCup = (c,active) => {
+  const s = c.s, h = s.h, tea = col('tea'), top = col('top'), lv = c.lv;
+  const k2 = SETS[c.skin??save.glass]||SETS[0];
+  g.save(); g.translate(c.x+(c.dx||0),0);
+  const over = clamp((lv-c.line-c.band)/(1-c.line-c.band),0,1), nerv = active&&state==='play'&&!calm ? over*Math.sin(clock*50)*2 : 0;
+  g.translate(nerv,-9);
+  oval(10,8,s.w(0)+34,9,'#14263f2e'); oval(0,4,s.w(0)+28,8,k2.dish); oval(0,2,s.w(0)+12,4,'#ffffff66');
+  if (k2.handle) line(k2.rim,9,()=>{ const a=s.w(.72),b=s.w(.25); g.moveTo(a,-h*.74); g.bezierCurveTo(a+38,-h*.8,b+40,-h*.2,b,-h*.24); });
+  shape(s,0,1,5); g.fillStyle='#ffffff70'; g.fill();
+  if (lv>.005) { shape(s,0,lv); g.fillStyle=tea; g.fill();
+    const w = s.w(clamp(lv,0,1)); oval(0,-lv*h,w,4+c.wob*2+(active?quake*4:0),top,active&&!calm?Math.sin(clock*19)*quake*.12:0); }
+  // target band
+  const lo = c.line-c.band, hi = c.line+c.band; shape(s,lo,hi,5); g.fillStyle = c.mood>.9 ? '#ffe75e' : '#ffffffd9'; g.fill();
+  if (lv>lo) { shape(s,lo,Math.min(hi,lv)); g.globalAlpha=.55; g.fillStyle=top; g.fill(); g.globalAlpha=1; }
+  if (k2.flag||save.glass||c.skin) { g.save(); shape(s,0,1,3); g.clip(); motif(k2.mo,-80,80,-9,k2.rim,1); g.restore(); }
+  shape(s,0,1,5); g.strokeStyle=k2.rim; g.lineWidth=5; g.lineJoin='round'; g.stroke();
+  if (k2.flag && !(active&&served<2)) { const e=-s.w(.95)-5, fx=-s.w(.5)-34; line('#ffffff',2,()=>{ g.moveTo(e,-h*.95); g.quadraticCurveTo(fx+4,-h*.95,fx,-h*.62); }); flag(k2.flag,fx-15,-h*.62,30); }
+  line('#ffffffb0',5,()=>{ g.moveTo(-s.w(.85)+9,-h*.9); g.lineTo(-s.w(.62)+9,-h*.66); });
+  if (active&&served<2&&(state==='ready'||state==='play')&&c.x===0) { const y=-c.line*h, x=-s.w(c.line)-14; g.fillStyle='#fff'; g.beginPath(); g.moveTo(x,y); g.lineTo(x-12,y-8); g.lineTo(x-12,y+8); g.fill(); g.font='800 15px Nunito,sans-serif'; g.textAlign='right'; g.textBaseline='middle'; g.fillText('Stop here',x-17,y); }
+  // face
+  const fy = -h*.3, look = active&&(drops.length||held) ? -3.5 : 0;
+  if (c.mood>0) { for (const m of [-1,1]) line(INK,4,()=>g.arc(m*15,fy+1,6,Math.PI*1.1,Math.PI*1.9)); line(INK,4,()=>g.arc(0,fy+7,8,.15*Math.PI,.85*Math.PI)); }
+  else if (c.mood<0) { for (const m of [-1,1]) { line(INK,4,()=>{ g.moveTo(m*15-5,fy-5); g.lineTo(m*15+5,fy+5); g.moveTo(m*15+5,fy-5); g.lineTo(m*15-5,fy+5); }); } line(INK,4,()=>g.arc(0,fy+19,7,1.15*Math.PI,1.85*Math.PI)); }
+  else { const big = 6.5+over*3; for (const m of [-1,1]) { dot(m*15,fy,big,'#fff'); dot(m*15,fy+look,big*.58,INK); }
+    if (over>.05) oval(0,fy+15,4+over*3,3+over*6,INK); else if (look) oval(0,fy+13,4,4.5,INK); else line(INK,3.5,()=>{ g.moveTo(-5,fy+13); g.lineTo(5,fy+13); }); }
+  for (const m of [-1,1]) oval(m*27,fy+9,5,3.2,'#ff5d7d88');
+  g.restore();
+};
+const star = (x,y,r,c) => { g.fillStyle=c; g.beginPath(); for (let i=0;i<10;i++) { const a=-Math.PI/2+i*Math.PI/5, q=i%2?r*.4:r; g.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q); } g.fill(); };
+const flag = (f,x,y,w) => { // small, simplified flags
+  const h = w*.66; g.save(); g.translate(x,y); g.beginPath(); g.roundRect(-2,-2,w+4,h+4,4); g.fillStyle='#fff'; g.fill(); g.beginPath(); g.roundRect(0,0,w,h,2); g.clip();
+  const box = (c,a,b,d,e) => { g.fillStyle=c; g.fillRect(a*w,b*h,d*w,e*h); };
+  if (f==='uk') { box('#012169',0,0,1,1); for (const [c,q] of [['#fff',.2],['#c8102e',.08]]) { g.strokeStyle=c; g.lineWidth=q*h; g.beginPath(); g.moveTo(0,0); g.lineTo(w,h); g.moveTo(w,0); g.lineTo(0,h); g.stroke(); } box('#fff',.39,0,.22,1); box('#fff',0,.33,1,.34); box('#c8102e',.44,0,.12,1); box('#c8102e',0,.4,1,.2); }
+  if (f==='ma') { box('#c1272d',0,0,1,1); g.strokeStyle='#006233'; g.lineWidth=w*.05; g.lineJoin='miter'; g.beginPath(); for (let i=0;i<5;i++) { const a=-Math.PI/2+i*TAU*2/5; g.lineTo(w/2+Math.cos(a)*h*.3,h*.52+Math.sin(a)*h*.3); } g.closePath(); g.stroke(); }
+  if (f==='cn') { box('#de2910',0,0,1,1); star(w*.2,h*.3,h*.2,'#ffde00'); for (const [a,b] of [[.38,.12],[.46,.25],[.46,.42],[.38,.55]]) star(w*a,h*b,h*.08,'#ffde00'); }
+  if (f==='in') { box('#ff9933',0,0,1,.34); box('#fff',0,.33,1,.34); box('#138808',0,.66,1,.34); g.strokeStyle='#000080'; g.lineWidth=w*.03; g.beginPath(); g.arc(w/2,h/2,h*.13,0,TAU); for (let i=0;i<6;i++) { const a=i*Math.PI/6; g.moveTo(w/2-Math.cos(a)*h*.13,h/2-Math.sin(a)*h*.13); g.lineTo(w/2+Math.cos(a)*h*.13,h/2+Math.sin(a)*h*.13); } g.stroke(); }
+  if (f==='tr') { box('#e30a17',0,0,1,1); dot(w*.36,h/2,h*.27,'#fff'); dot(w*.41,h/2,h*.215,'#e30a17'); star(w*.6,h/2,h*.14,'#fff'); }
+  if (f==='jp') { box('#fff',0,0,1,1); dot(w/2,h/2,h*.3,'#bc002d'); }
+  g.restore();
+};
+const motif = (m,x0,x1,y,c,s=1) => { // a repeating border, used on pots and glasses
+  if (m==='stripe') { g.fillStyle=c; g.fillRect(x0,y-4,x1-x0,8); return; }
+  for (let x=x0;x<=x1;x+=13*s) {
+    if (m==='dots') { dot(x,y-4,2.6*s,c); dot(x+6.5*s,y+3,2.6*s,c); }
+    if (m==='flower') { for (let i=0;i<5;i++) dot(x+Math.cos(i*TAU/5)*3.4*s,y+Math.sin(i*TAU/5)*3.4*s,2.3*s,c); dot(x,y,1.7*s,'#ffd23f'); }
+    if (m==='arch') { line(c,2.2*s,()=>{ g.moveTo(x-6*s,y+6); g.quadraticCurveTo(x-6*s,y-3,x,y-7); g.quadraticCurveTo(x+6*s,y-3,x+6*s,y+6); }); dot(x,y+2,1.8*s,c); }
+    if (m==='wave') line(c,2.2*s,()=>{ g.arc(x,y+5,6*s,Math.PI,0); g.moveTo(x-3*s,y+5); g.arc(x,y+5,3*s,Math.PI,0); });
+    if (m==='zig') line(c,2.4*s,()=>{ g.moveTo(x-6.5*s,y+4); g.lineTo(x,y-5); g.lineTo(x+6.5*s,y+4); });
+  }
+};
+const potArt = n => { // the origin is the tip of the spout, the body hangs to the right
+  const {c,sh,a,mo,body,arch,flag:f} = SETS[n]||SETS[0], dark = c==='#3d4654'||c==='#b5533a', ink = dark?'#fff3e2':INK;
+  const sq = body==='squat', pear = body==='pear', st = body==='stack';
+  if (arch) line(a,9,()=>{ g.moveTo(54,-14); g.bezierCurveTo(50,-92,136,-92,132,-14); });
+  else line(a,11,()=>{ g.moveTo(132,-20); g.bezierCurveTo(184,-38,184,44,130,28); });
+  g.fillStyle = pear?sh:c; g.beginPath(); g.moveTo(-3,-3);
+  if (pear) { g.bezierCurveTo(26,0,22,34,58,36); g.lineTo(62,10); g.bezierCurveTo(40,8,40,-16,4,-11); } else { g.quadraticCurveTo(18,2,54,34); g.lineTo(66,-4); g.quadraticCurveTo(30,-14,6,-9); } g.closePath(); g.fill();
+  oval(94,47,30,6,a);
+  const path = i => { g.beginPath(); if (pear) { g.moveTo(68,-34); g.bezierCurveTo(64,-10,40,0,45,28); g.quadraticCurveTo(50,47,70,47); g.lineTo(118,47); g.quadraticCurveTo(138,47,143,28); g.bezierCurveTo(146,0,122,-10,118,-34); g.closePath(); }
+    else if (sq) g.ellipse(94-i,14-i,53-i,34-i,0,0,TAU); else if (st) g.ellipse(94-i,24-i,49-i,25-i,0,0,TAU); else g.ellipse(94-i,5-i,51-i,43-i,0,0,TAU); };
+  path(0); g.fillStyle=sh; g.fill(); g.save(); g.clip(); g.translate(pear?-9:0,0); path(pear?0:3); g.fillStyle=c; g.fill(); g.restore();
+  const my = st?35:sq?34:pear?35:31; g.save(); path(0); g.clip(); motif(mo,40,150,my,a); g.restore();
+  if (st) { oval(94,-12,37,25,sh); oval(92,-14,34,22,c); }
+  const ly = sq?-18:st?-35:pear?-34:-36;
+  if (pear) { g.fillStyle=c; g.beginPath(); g.moveTo(64,ly); g.bezierCurveTo(68,ly-26,88,ly-22,93,ly-44); g.bezierCurveTo(98,ly-22,118,ly-26,122,ly); g.fill(); line(a,4,()=>{ g.moveTo(64,ly); g.lineTo(122,ly); }); dot(93,ly-46,5,a); }
+  else { oval(94,ly,st?22:28,7,a); dot(94,ly-10,6.5,a); }
+  oval(sq?66:st?74:pear?72:74,sq?2:st?-20:pear?0:-16,6,sq||st?7:11,dark?'#ffffff55':'#ffffff',.6);
+  const ey = sq?4:st?-16:pear?-2:-10, ex = f&&!st ? 82 : 96;
+  for (const m of [-1,1]) line(ink,3.5,()=>g.arc((st?94:ex)+m*11,ey,4.6,.1*Math.PI,.9*Math.PI));
+  if (f) flag(f,st?82:104,st?8:ey-4,st?22:25);
+};
+const drawPot = () => { g.save(); g.translate(0,-pot.h); g.rotate(-pot.tilt*.5+.06); potArt(save.pot); g.restore(); };
+const draw = () => {
+  const wall = col('wall'), tea = col('tea');
+  g.fillStyle = wall; g.fillRect(0,0,W,H);
+  g.save(); const s2 = shake*shake*11, qx = calm?0:Math.sin(clock*47)*quake*7, qy = calm?0:Math.sin(clock*61)*quake*5; g.translate(W/2-28*k+rnd(-s2,s2)+qx,H-TABLE*k+rnd(-s2,s2)+qy); g.scale(k,k);
+  const L = -(W/2-28*k)/k-20, R = (W/2+28*k)/k+20, bandH = (HIGH-LOW)/4, z = zone(pot.h), live = state==='play'&&held;
+  // height zones painted on the wall
+  for (let i=0;i<4;i++) {
+    const y0 = LOW+i*bandH, y1 = i===3 ? H/k : y0+bandH, on = live&&z===i;
+    g.fillStyle = '#ffffff'; g.globalAlpha = on ? .3 : .05+i*.05; g.fillRect(L,-y1,R-L,y1-y0);
+    if (state==='play'||state==='swap') { g.globalAlpha = on ? 1 : .55; g.font = (on?40:30)+'px '+FONT; g.textAlign='left'; g.textBaseline='middle'; g.fillText('x'+TUNE.mults[i],L+36,-(y0+Math.min(bandH,y1-y0)/2)); }
+    g.globalAlpha = 1;
+  }
+  // table
+  g.fillStyle = col('table'); g.fillRect(L,-22,R-L,TABLE+60); g.fillStyle = col('edge'); g.fillRect(L,34,R-L,12); g.globalAlpha=.45; g.fillRect(L,46,R-L,TABLE); g.globalAlpha=1;
+  if (flood>0 && cup.lv>=1) oval(0,-2,flood*150,flood*17,tea);
+  // stream, behind the cup's glass
+  const stream = () => {
+    if (!drops.length) return;
+    const bottom = cup.lv*cup.s.h+9;
+    const seg = pts => { if (pts.length<2) return; g.fillStyle=tea; g.beginPath(); const thin = clamp((pot.h-LOW)/(HIGH-LOW),0,1), wd = y => (calm?0:Math.sin(y*.16+clock*60)*thin*.9)+lerp(5,2.3,thin)+(3-thin)*clamp((y-bottom)/(pot.h-bottom+1),0,1);
+      pts.forEach(y=>g.lineTo(-wd(y)+(calm?0:Math.sin(y*.045+clock*26)*.9),-y)); pts.slice().reverse().forEach(y=>g.lineTo(wd(y)+(calm?0:Math.sin(y*.045+clock*26)*.9),-y)); g.fill(); };
+    let pts = [];
+    for (const d of drops) { pts.push(Math.max(bottom,d.y)); if (d.end) { seg(pts); pts = []; } }
+    if (held&&state==='play') pts.push(pot.h); seg(pts);
+  };
+  if (old) drawCup(old,false);
+  stream(); drawCup(cup,true);
+  for (const p of parts) { g.globalAlpha=clamp(p.l*3,0,1); dot(p.x,-p.y,p.r,tea); } g.globalAlpha=1;
+  drawPot();
+  // time left, along the table edge
+  if (state==='play') { const f = clamp(1-cup.t/cup.limit,0,1); g.fillStyle='#14263f33'; g.beginPath(); g.roundRect(-70,60,140,12,6); g.fill(); g.fillStyle = f<.3?'#e0314f':INK; g.beginPath(); g.roundRect(-70,60,Math.max(12,140*f),12,6); g.fill(); }
+  g.textAlign='center'; g.textBaseline='alphabetic'; g.lineJoin='round';
+  for (const p of pops) { g.globalAlpha=clamp(p.l*2.5,0,1); g.font=p.s+'px '+FONT; g.lineWidth=8; g.strokeStyle=INK; g.strokeText(p.t,p.x+20,-p.y); g.fillStyle=p.c; g.fillText(p.t,p.x+20,-p.y); }
+  g.restore(); g.globalAlpha=1;
+};
+
+// ---------- Input ----------
+const down = () => {
+  wake();
+  if (state==='over') { if (clock-overAt>.5) { fresh = []; reset(); } return; }
+  if (state==='ready') { state = 'play'; ui(); }
+  held = true;
+};
+const up = () => { held = false; };
+cv.addEventListener('pointerdown',e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {} down(); });
+for (const n of ['pointerup','pointercancel','lostpointercapture']) cv.addEventListener(n,up);
+cv.addEventListener('contextmenu',e => e.preventDefault());
+addEventListener('keydown',e => {
+  if (/BUTTON|INPUT/.test(e.target.tagName)||sheetOpen()) return;
+  if (e.code==='Space') { e.preventDefault(); if (!e.repeat) down(); }
+});
+addEventListener('keyup',e => { if (e.code==='Space') up(); });
+addEventListener('blur',up);
+document.addEventListener('visibilitychange',() => { if (document.hidden) { up(); if (hiss) hiss.gain.value = 0; } });
+const showMute = () => { $('mute').textContent = save.muted?'Sound off':'Sound on'; $('mute').setAttribute('aria-pressed',save.muted); };
+$('mute').onclick = () => { save.muted = !save.muted; keep(); showMute(); $('mute').blur(); }; showMute();
+
+// ---------- Player name and tea sets ----------
+const sheetOpen = () => ['who','shopSheet','privacySheet'].some(i => !$(i).hidden);
+$('privacy').onclick = () => { $('privacySheet').hidden = false; };
+$('privacyDone').onclick = () => { $('privacySheet').hidden = true; };
+$('me').onclick = () => { $('name').value = save.name; $('who').hidden = false; $('name').focus(); };
+$('who').onsubmit = e => { e.preventDefault(); save.name = $('name').value.trim()||'Player'; keep(); $('name').blur(); $('who').hidden = true; ui(); };
+let tab = 'pot';
+const shop = () => {
+  $('tabPot').setAttribute('aria-pressed',tab==='pot'); $('tabGlass').setAttribute('aria-pressed',tab==='glass');
+  $('sets').innerHTML = SETS.map((s,i) => { const ok = save.own.includes(i); return `<button id="set${i}" data-i="${i}" aria-pressed="${save[tab]===i}" ${ok?'':'disabled'}><canvas width="330" height="220"></canvas>${s.name}<small>${ok?(save[tab]===i?'In use':'Tap to use'):'Score '+s.need+' to unlock'}</small></button>`; }).join('');
+  $('sets').querySelectorAll('canvas').forEach((c,i) => { g = c.getContext('2d');
+    if (tab==='pot') { g.translate(28,128); g.scale(1.5,1.5); potArt(i); }
+    else { g.translate(165,196); g.scale(1.35,1.35); drawCup({s:CUPS[1],lv:.62,line:.78,band:.08,x:0,wob:0,mood:.5,skin:i},false); } });
+  g = main;
+};
+$('shop').onclick = () => { $('shopSheet').hidden = false; fresh = []; shop(); };
+$('close').onclick = () => { $('shopSheet').hidden = true; ui(); };
+$('tabPot').onclick = () => { tab = 'pot'; shop(); }; $('tabGlass').onclick = () => { tab = 'glass'; shop(); };
+$('sets').onclick = e => { const b = e.target.closest('button'); if (!b||b.disabled) return; save[tab] = +b.dataset.i; keep(); const y = $('sets').scrollTop; shop(); $('sets').scrollTop = y; };
+if (!save.name) $('who').hidden = false;
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({name:$('name').value})); hot?.ready?.(d => { if (d?.name) $('name').value = d.name; });
+
+reset();
+let last = performance.now(), auto = true;
+const loop = n => { if (auto) { let d = clamp((n-last)/1000,0,.05); while (d>0) { step(Math.min(d,1/120)); d -= 1/120; } } last = n; draw(); requestAnimationFrame(loop); };
+requestAnimationFrame(loop);
+// For testing and filming: tallpour.stats() in a console gives rounds and average length
+window.tallpour = {down,up,save,shop,step,draw,TUNE,auto:v=>auto=v,stats:()=>({rounds:sit.rounds,averageSeconds:sit.rounds?+(sit.time/sit.rounds).toFixed(1):0}),
+  view:()=>({state,score,served,streak,held,lv:cup.lv,line:cup.line,band:cup.band,x:cup.x,t:cup.t,lives,limit:cup.limit,quake,h:pot.h,m:cup.m,
+    final:(()=>{let v=cup.lv;for(const d of drops)v+=d.amt/(2*cup.s.w(clamp(v,0,1))*cup.s.h);return v;})(),
+    speed:TUNE.rate*Math.min(TUNE.rateMax,1+served*TUNE.ratePerCup)/(2*cup.s.w(cup.line)*cup.s.h)})};
+});
+</script>
+</body>
+</html>
